@@ -1,0 +1,76 @@
+{
+  "questions": [
+    {
+      "id": "G1",
+      "play": "Hamlet",
+      "question": "Who is the ghost in Hamlet and what does he reveal?",
+      "expected_focus": "The ghost is King Hamlet (Hamlet's father), murdered by Claudius. He reveals the method of his murder and demands revenge. Key evidence in Act 1, Scene 5.",
+      "type": "qa",
+      "mode": "qa"
+    },
+    {
+      "id": "G2",
+      "play": "Macbeth",
+      "question": "What is the significance of the witches in Macbeth?",
+      "expected_focus": "The witches deliver prophecies that ignite Macbeth's ambition. They represent temptation, fate vs free will, and moral confusion (foul is fair).",
+      "type": "explain",
+      "mode": "explain"
+    },
+    {
+      "id": "G3",
+      "play": "Romeo and Juliet",
+      "question": "How does Romeo and Juliet end and why do both die?",
+      "expected_focus": "Romeo takes poison believing Juliet dead; Juliet wakes and stabs herself. The deaths result from the feud, miscommunication, and Friar Lawrence's failed plan.",
+      "type": "qa",
+      "mode": "qa"
+    },
+    {
+      "id": "G4",
+      "play": "Hamlet",
+      "question": "What is the meaning of Hamlet's To be or not to be soliloquy?",
+      "expected_focus": "Hamlet contemplates whether enduring life's suffering is better than ending it. It reveals his paralysis, philosophical nature, and despair. Act 3, Scene 1.",
+      "type": "explain",
+      "mode": "explain"
+    },
+    {
+      "id": "G5",
+      "play": "Macbeth",
+      "question": "What happens at the banquet scene and what does it show about Macbeth?",
+      "expected_focus": "Macbeth sees Banquo's ghost and behaves erratically, frightening guests. It reveals his guilt, paranoia, and mental deterioration after the murder. Act 3, Scene 4.",
+      "type": "qa",
+      "mode": "qa"
+    },
+    {
+      "id": "G6",
+      "play": "Romeo and Juliet",
+      "question": "What is the role of Friar Lawrence in the play?",
+      "expected_focus": "Friar Lawrence is Romeo's confessor and mentor. He marries the couple secretly hoping to reconcile the families, and his plan to fake Juliet's death contributes to the tragedy.",
+      "type": "explain",
+      "mode": "explain"
+    },
+    {
+      "id": "G7",
+      "play": "Macbeth",
+      "question": "Write a short response in Shakespearean style about ambition in Macbeth.",
+      "expected_focus": "Stylised output should echo Macbeth themes of unchecked ambition, blood-guilt, and the corruption of power. Must be labelled as creative output.",
+      "type": "stylised",
+      "mode": "stylised"
+    },
+    {
+      "id": "G8",
+      "play": "Hamlet",
+      "question": "What is the role of Polonius in Hamlet?",
+      "expected_focus": "Polonius is Lord Chamberlain, father of Ophelia and Laertes. He spies on Hamlet and is accidentally killed, triggering Laertes's revenge and Ophelia's madness.",
+      "type": "explain",
+      "mode": "explain"
+    },
+    {
+      "id": "G9",
+      "play": "Macbeth",
+      "question": "How does Lady Macbeth change throughout the play?",
+      "expected_focus": "Lady Macbeth begins as the stronger, more ruthless of the two. After Duncan's murder she is consumed by guilt, leading to sleepwalking, mental breakdown, and suicide.",
+      "type": "qa",
+      "mode": "qa"
+    }
+  ]
+}

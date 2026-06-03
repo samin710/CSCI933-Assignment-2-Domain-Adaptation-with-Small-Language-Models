@@ -1,0 +1,11 @@
+# Core — from starter requirements.txt
+numpy
+pandas
+scikit-learn
+sentence-transformers
+tqdm
+
+# Language model (local SLM — no API key required)
+torch
+transformers
+accelerate

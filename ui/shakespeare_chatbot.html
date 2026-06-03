@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shakespeare RAG Chatbot — CSCI433/933</title>
+<style>
+  :root {
+    --bg:        #0b0b16;
+    --bg2:       #12121f;
+    --bg3:       #1a1a2e;
+    --border:    rgba(201,168,76,0.18);
+    --gold:      #c9a84c;
+    --gold2:     #e8c96a;
+    --text:      #e8dcc8;
+    --text2:     #b8a88a;
+    --text3:     #7a6e60;
+    --hamlet:    #a88fd4;
+    --macbeth:   #d47070;
+    --romeo:     #d4a060;
+    --hamlet-bg: rgba(168,143,212,0.10);
+    --macbeth-bg:rgba(212,112,112,0.10);
+    --romeo-bg:  rgba(212,160,96,0.10);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:Georgia,"Times New Roman",serif; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+
+  /* ── Header ── */
+  header {
+    background:rgba(11,11,22,0.97);
+    border-bottom:1px solid var(--border);
+    padding:0 20px;
+    height:62px;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    flex-shrink:0;
+    backdrop-filter:blur(12px);
+  }
+  .logo { display:flex; align-items:center; gap:10px; }
+  .logo-icon { font-size:22px; }
+  .logo-title { font-size:16px; font-weight:700; color:var(--gold); letter-spacing:.3px; }
+  .logo-sub { font-size:10px; color:var(--text3); letter-spacing:2px; text-transform:uppercase; }
+  .sep { width:1px; height:30px; background:var(--border); margin:0 4px; }
+  .mode-btn {
+    padding:5px 13px; border-radius:20px; cursor:pointer; font-family:inherit;
+    font-size:12px; transition:all .2s; display:flex; align-items:center; gap:5px;
+    border:1px solid rgba(201,168,76,0.15); background:transparent; color:var(--text3);
+  }
+  .mode-btn.active { border-color:rgba(201,168,76,0.55); background:rgba(201,168,76,0.12); color:var(--gold); }
+  .mode-btn:hover { border-color:rgba(201,168,76,0.35); color:var(--gold2); }
+  .ev-toggle {
+    margin-left:auto; padding:5px 13px; border-radius:20px; cursor:pointer;
+    font-family:inherit; font-size:11px; letter-spacing:.5px;
+    border:1px solid var(--border); background:transparent; color:var(--text3);
+    transition:all .2s;
+  }
+  .ev-toggle.on { background:rgba(201,168,76,0.08); color:var(--gold); border-color:rgba(201,168,76,0.3); }
+
+  /* ── Layout ── */
+  .main { flex:1; display:flex; overflow:hidden; min-height:0; }
+
+  /* ── Chat panel ── */
+  .chat { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+  .messages {
+    flex:1; overflow-y:auto; padding:20px 24px;
+    display:flex; flex-direction:column; gap:14px;
+    scrollbar-width:thin; scrollbar-color:rgba(201,168,76,0.15) transparent;
+  }
+  .messages::-webkit-scrollbar { width:4px; }
+  .messages::-webkit-scrollbar-thumb { background:rgba(201,168,76,0.18); border-radius:2px; }
+
+  /* Welcome */
+  .welcome { text-align:center; padding:36px 20px 20px; }
+  .welcome-title { font-size:26px; color:var(--gold); margin-bottom:8px; }
+  .welcome-sub { color:var(--text3); font-size:13px; line-height:1.7; margin-bottom:26px; }
+  .example-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; max-width:540px; margin:0 auto; }
+  .example-btn {
+    background:rgba(201,168,76,0.05); border:1px solid rgba(201,168,76,0.13);
+    border-radius:10px; padding:10px 14px; color:var(--text2); font-size:12px;
+    text-align:left; cursor:pointer; font-family:inherit; line-height:1.5;
+    transition:all .2s;
+  }
+  .example-btn:hover { background:rgba(201,168,76,0.1); border-color:rgba(201,168,76,0.3); color:var(--gold2); }
+
+  /* Messages */
+  .msg-wrap-user { display:flex; justify-content:flex-end; }
+  .msg-wrap-asst { display:flex; justify-content:flex-start; }
+  .msg-user {
+    max-width:70%; background:rgba(201,168,76,0.11);
+    border:1px solid rgba(201,168,76,0.22); border-radius:16px 16px 4px 16px;
+    padding:11px 16px; font-size:14px; line-height:1.6;
+  }
+  .msg-asst {
+    max-width:84%; background:rgba(255,255,255,0.025);
+    border:1px solid rgba(255,255,255,0.065); border-radius:4px 16px 16px 16px;
+    padding:14px 18px; font-size:14px; line-height:1.75;
+  }
+  .asst-meta { display:flex; align-items:center; gap:8px; margin-bottom:9px; }
+  .asst-icon {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(201,168,76,0.18); display:flex; align-items:center;
+    justify-content:center; font-size:11px; flex-shrink:0;
+  }
+  .asst-label { font-size:11px; color:var(--text3); letter-spacing:.4px; }
+  .asst-text { white-space:pre-wrap; color:#ddd4be; }
+  .ev-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.055); }
+  .ev-label { font-size:11px; color:var(--text3); }
+  .ev-tag {
+    font-size:11px; padding:2px 8px; border-radius:10px; cursor:default;
+  }
+  .typing {
+    display:flex; align-items:center; gap:6px;
+    background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.065);
+    border-radius:4px 16px 16px 16px; padding:14px 18px;
+  }
+  .dot { width:6px; height:6px; border-radius:50%; background:var(--gold); opacity:.55; }
+  .dot1 { animation:blink 1.2s ease-in-out infinite; }
+  .dot2 { animation:blink 1.2s ease-in-out .2s infinite; }
+  .dot3 { animation:blink 1.2s ease-in-out .4s infinite; }
+  @keyframes blink { 0%,100%{opacity:.2} 50%{opacity:1} }
+  .typing-text { font-size:12px; color:var(--text3); margin-left:4px; }
+
+  /* Input bar */
+  .input-bar {
+    border-top:1px solid var(--border);
+    background:rgba(11,11,22,0.96);
+    padding:14px 22px; display:flex; gap:10px; flex-shrink:0;
+  }
+  .input-wrap {
+    flex:1; display:flex; align-items:center;
+    background:rgba(255,255,255,0.035); border:1px solid rgba(201,168,76,0.18);
+    border-radius:12px; padding:0 16px; transition:border-color .2s;
+  }
+  .input-wrap:focus-within { border-color:rgba(201,168,76,0.45); }
+  #queryInput {
+    flex:1; background:transparent; border:none; outline:none;
+    color:var(--text); font-size:14px; padding:12px 0; font-family:inherit;
+  }
+  #queryInput::placeholder { color:var(--text3); }
+  .send-btn {
+    width:44px; height:44px; border-radius:12px; cursor:pointer;
+    border:1px solid rgba(201,168,76,0.35); background:rgba(201,168,76,0.12);
+    color:var(--gold); font-size:18px; display:flex; align-items:center;
+    justify-content:center; transition:all .2s; flex-shrink:0;
+  }
+  .send-btn:hover:not(:disabled) { background:rgba(201,168,76,0.25); }
+  .send-btn:disabled { opacity:.4; cursor:not-allowed; }
+
+  /* ── Evidence panel ── */
+  .ev-panel {
+    width:310px; border-left:1px solid var(--border);
+    background:rgba(8,8,18,0.55); display:flex; flex-direction:column;
+    overflow:hidden; flex-shrink:0; transition:width .3s;
+  }
+  .ev-panel.hidden { width:0; border:none; }
+  .ev-header {
+    padding:13px 16px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:8px; flex-shrink:0;
+  }
+  .ev-header-text { font-size:11px; color:var(--text3); letter-spacing:1.5px; text-transform:uppercase; }
+  .ev-badge { font-size:10px; background:rgba(201,168,76,0.13); color:var(--gold); padding:2px 7px; border-radius:8px; }
+  .ev-list { flex:1; overflow-y:auto; padding:12px; scrollbar-width:thin; scrollbar-color:rgba(201,168,76,0.1) transparent; }
+  .ev-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; opacity:.35; padding:20px; text-align:center; font-size:12px; }
+  .ev-card {
+    background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.06);
+    border-radius:10px; padding:12px; margin-bottom:10px;
+  }
+  .ev-play { font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; margin-bottom:4px; }
+  .ev-scene { font-size:11px; color:var(--text3); margin-bottom:6px; display:flex; align-items:center; gap:6px; }
+  .ev-rank { font-size:10px; background:rgba(201,168,76,0.1); color:var(--gold); padding:1px 5px; border-radius:4px; }
+  .ev-summary { font-size:12px; color:#c8bca8; line-height:1.5; margin-bottom:8px; font-style:italic; }
+  .ev-kws { display:flex; gap:4px; flex-wrap:wrap; }
+  .ev-kw { font-size:10px; padding:2px 6px; border-radius:6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-icon">⚜</span>
+    <div>
+      <div class="logo-title">Shakespeare RAG Chatbot</div>
+      <div class="logo-sub">CSCI433/933 · Assignment 2</div>
+    </div>
+  </div>
+  <div class="sep"></div>
+  <button class="mode-btn active" data-mode="qa"      onclick="setMode('qa')">      ❓ Q&amp;A</button>
+  <button class="mode-btn"        data-mode="explain" onclick="setMode('explain')"> 📖 Explain</button>
+  <button class="mode-btn"        data-mode="evidence"onclick="setMode('evidence')">📜 Evidence</button>
+  <button class="mode-btn"        data-mode="stylised"onclick="setMode('stylised')">🎭 Stylised</button>
+  <button class="ev-toggle on" id="evToggle" onclick="toggleEvPanel()">◀ Evidence</button>
+</header>
+
+<div class="main">
+  <div class="chat">
+    <div class="messages" id="messages">
+      <div class="welcome">
+        <div class="welcome-title">⚜ Ask Shakespeare</div>
+        <div class="welcome-sub">
+          Exploring <em>Hamlet</em>, <em>Macbeth</em>, and <em>Romeo &amp; Juliet</em><br>
+          with Retrieval-Augmented Generation &amp; microsoft/phi-2 SLM
+        </div>
+        <div class="example-grid" id="examples"></div>
+      </div>
+    </div>
+    <div class="input-bar">
+      <div class="input-wrap">
+        <input id="queryInput" type="text"
+          placeholder="Ask about Hamlet, Macbeth, or Romeo &amp; Juliet…"
+          onkeydown="if(event.key==='Enter')sendQuery()">
+      </div>
+      <button class="send-btn" id="sendBtn" onclick="sendQuery()">↑</button>
+    </div>
+  </div>
+
+  <div class="ev-panel" id="evPanel">
+    <div class="ev-header">
+      <span>📜</span>
+      <span class="ev-header-text">Retrieved Evidence</span>
+      <span class="ev-badge" id="evBadge"></span>
+    </div>
+    <div class="ev-list" id="evList">
+      <div class="ev-empty">
+        <div style="font-size:28px">📜</div>
+        <div>Retrieved scenes appear here after your first question.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Scene data (73 scenes from all three plays) ───────────────────────────
+const SCENES = [{"id":"hamlet_1_1","play":"Hamlet","act":1,"scene":1,"location":"","summary":"Guards and Horatio see the ghost and decide to tell Hamlet.","keywords":["ghost","Horatio"],"text":"ELSINORE. A platform before the Castle.\n[Enter two Sentinels-[first,] Francisco, [who paces up and down]\n[at his post; then] Bernardo, [who approaches him].]\nBERNARDO. Who's there?\nFRANCISCO. Nay, answer me. Stand and unfold yourself.\nBERNARDO. Long live the King!\nFRANCISCO. Bernardo?\nBERNARDO. He.\nFRANCISCO. You come most carefully upon your hour."},{"id":"hamlet_1_2","play":"Hamlet","act":1,"scene":2,"location":"","summary":"Claudius addresses the court; Hamlet mourns and resents Gertrude\u2019s remarriage.","keywords":["Claudius","Hamlet","mourning"],"text":"ELSINORE. A room of state in the Castle.\nFLOURISH. [Enter Claudius, King of Denmark, Gertrude the Queen, Hamlet, Polonius, Laertes and his sister Ophelia, [Voltemand, Cornelius,] Lords Attendant.\nCLAUDIUS. Though yet of Hamlet our dear brother's death The memory be green, and that it us befitted To bear our hearts in grief, and our whole kingdom To"},{"id":"hamlet_1_3","play":"Hamlet","act":1,"scene":3,"location":"","summary":"Laertes and Polonius warn Ophelia about Hamlet.","keywords":["Ophelia","Polonius"],"text":"ELSINORE. A room in the house of Polonius.\n[Enter Laertes and Ophelia.]\nLAERTES. My necessaries are embark'd. Farewell. And, sister, as the winds give benefit And convoy is assistant, do not sleep, But let me hear from you.\nOPHELIA. Do you doubt that?\nLAERTES. For Hamlet, and the trifling of his favour, Hold it a fashion, and a toy in blood; A viol"},{"id":"hamlet_1_4","play":"Hamlet","act":1,"scene":4,"location":"","summary":"Hamlet waits for the ghost and follows it.","keywords":["ghost","Hamlet"],"text":"ELSINORE. The platform before the Castle.\n[Enter Hamlet, Horatio, and Marcellus.]\nHAMLET. The air bites shrewdly; it is very cold.\nHORATIO. It is a nipping and an eager air.\nHAMLET. What hour now?\nHORATIO. I think it lacks of twelve.\nMARCELLUS. No, it is struck.\nHORATIO. Indeed? I heard it not. It then draws near the season Wherein the spirit held "},{"id":"hamlet_1_5","play":"Hamlet","act":1,"scene":5,"location":"","summary":"The ghost says Claudius murdered him and commands revenge.","keywords":["revenge","Claudius"],"text":"ELSINORE. The Castle. Another part of the fortifications.\n[Enter Ghost and Hamlet.]\nHAMLET. Whither wilt thou lead me? Speak! I'll go no further.\nGHOST. Mark me.\nHAMLET. I will.\nGHOST. My hour is almost come, When I to sulph'rous and tormenting flames Must render up myself.\nHAMLET. Alas, poor ghost!\nGHOST. Pity me not, but lend thy serious hearing "},{"id":"hamlet_2_1","play":"Hamlet","act":2,"scene":1,"location":"","summary":"Polonius sends Reynaldo to spy and hears Hamlet behaved strangely toward Ophelia.","keywords":["Polonius","Ophelia"],"text":"ELSINORE. A room in the house of Polonius.\n[Enter Polonius and Reynaldo.]\nPOLONIUS. Give him this money and these notes, Reynaldo.\nREYNALDO. I will, my lord.\nPOLONIUS. You shall do marvell's wisely, good Reynaldo, Before You visit him, to make inquire Of his behaviour.\nREYNALDO. My lord, I did intend it.\nPOLONIUS. Marry, well said, very well said. "},{"id":"hamlet_2_2","play":"Hamlet","act":2,"scene":2,"location":"","summary":"Rosencrantz and Guildenstern arrive; Hamlet plans to use players to test Claudius.","keywords":["players","Mousetrap"],"text":"ELSINORE. A room in the Castle.\nFLOURISH. [Enter King and Queen, Rosencrantz and Guildenstern, cum aliis.\nCLAUDIUS. Welcome, dear Rosencrantz and Guildenstern. Moreover that we much did long to see you, The need we have to use you did provoke Our hasty sending. Something have you heard Of Hamlet's transformation. So I call it, Sith nor th' exterior"},{"id":"hamlet_3_1","play":"Hamlet","act":3,"scene":1,"location":"","summary":"Hamlet reflects on existence, rejects Ophelia, and Claudius suspects danger.","keywords":["to be or not to be","Ophelia"],"text":"ELSINORE. A room in the Castle.\n[Enter King, Queen, Polonius, Ophelia, Rosencrantz, Guildenstern,]\n[and Lords.]\nCLAUDIUS. And can you by no drift of circumstance Get from him why he puts on this confusion, Grating so harshly all his days of quiet With turbulent and dangerous lunacy?\nROSENCRANTZ. He does confess he feels himself distracted, But from"},{"id":"hamlet_3_2","play":"Hamlet","act":3,"scene":2,"location":"","summary":"The play-within-a-play unsettles Claudius.","keywords":["play","Claudius","guilt"],"text":"ELSINORE. hall in the Castle.\n[Enter Hamlet and three of the Players.]\nHAMLET. Speak the speech, I pray you, as I pronounc'd it to you, trippingly on the tongue. But if you mouth it, as many of our players do, I had as live the town crier spoke my lines. Nor do not saw the air too much with your hand, thus, but use all gently; for in the very torre"},{"id":"hamlet_3_3","play":"Hamlet","act":3,"scene":3,"location":"A room in the Castle","summary":"Hamlet finds Claudius praying but delays killing him.","keywords":["delay","prayer"],"text":"[Enter King, Rosencrantz, and Guildenstern.]\nCLAUDIUS. I like him not, nor stands it safe with us To let his madness range. Therefore prepare you; I your commission will forthwith dispatch, And he to England shall along with you. The terms of our estate may not endure Hazard so near us as doth hourly grow Out of his lunacies.\nGUILDENSTERN. We will "},{"id":"hamlet_3_4","play":"Hamlet","act":3,"scene":4,"location":"The Queen's closet","summary":"Hamlet confronts Gertrude and kills Polonius behind the arras.","keywords":["Gertrude","Polonius"],"text":"[Enter Queen and Polonius.]\nPOLONIUS. He will come straight. Look you lay home to him. Tell him his pranks have been too broad to bear with, And that your Grace hath screen'd and stood between Much heat and him. I'll silence me even here. Pray you be round with him.\nHAMLET. (within) Mother, mother, mother!\nGERTRUDE. I'll warrant you; fear me not. W"},{"id":"hamlet_4_1","play":"Hamlet","act":4,"scene":1,"location":"","summary":"Gertrude tells Claudius that Hamlet killed Polonius.","keywords":["Gertrude","Claudius"],"text":"ELSINORE. A room in the Castle.\n[Enter King and Queen, with Rosencrantz and Guildenstern.]\nCLAUDIUS. There's matter in these sighs. These profound heaves You must translate; 'tis fit we understand them. Where is your son?\nGERTRUDE. Bestow this place on us a little while.\n[Exeunt Rosencrantz and Guildenstern.]\n[Ah, mine own lord, what have I seen to"},{"id":"hamlet_4_2","play":"Hamlet","act":4,"scene":2,"location":"","summary":"Hamlet refuses to reveal where Polonius\u2019s body is.","keywords":["body","Polonius"],"text":"ELSINORE. A passage in the Castle.\n[Enter Hamlet.]\nHAMLET. Safely stow'd.\nGENTLEMEN. (within) Hamlet! Lord Hamlet!\nHAMLET. But soft! What noise? Who calls on Hamlet? O, here they come.\n[Enter Rosencrantz and Guildenstern.]\nROSENCRANTZ. What have you done, my lord, with the dead body?\nHAMLET. Compounded it with dust, whereto 'tis kin.\nROSENCRANTZ. T"},{"id":"hamlet_4_3","play":"Hamlet","act":4,"scene":3,"location":"","summary":"Claudius sends Hamlet to England with secret orders for his death.","keywords":["England","plot"],"text":"ELSINORE. A room in the Castle.\n[Enter King.]\nCLAUDIUS. I have sent to seek him and to find the body. How dangerous is it that this man goes loose! Yet must not we put the strong law on him. He's lov'd of the distracted multitude, Who like not in their judgment, but their eyes; And where 'tis so, th' offender's scourge is weigh'd, But never the off"},{"id":"hamlet_4_4","play":"Hamlet","act":4,"scene":4,"location":"Near Elsinore","summary":"Hamlet compares himself to Fortinbras and criticises his delay.","keywords":["Fortinbras","delay"],"text":"[Enter Fortinbras with his Army over the stage.]\nFOR. Go, Captain, from me greet the Danish king. Tell him that by his license Fortinbras Craves the conveyance of a promis'd march Over his kingdom. You know the rendezvous. If that his Majesty would aught with us, We shall express our duty in his eye; And let him know so.\nCAPTAIN. I will do't, my lo"},{"id":"hamlet_4_5","play":"Hamlet","act":4,"scene":5,"location":"","summary":"Ophelia\u2019s madness and Laertes\u2019s return deepen the crisis.","keywords":["Ophelia","Laertes"],"text":"ELSINORE. A room in the Castle.\n[Enter Horatio, Queen, and a Gentleman.]\nGERTRUDE. I will not speak with her.\nGENTLEMAN. She is importunate, indeed distract. Her mood will needs be pitied.\nGERTRUDE. What would she have?\nGENTLEMAN. She speaks much of her father; says she hears There's tricks i' th' world, and hems, and beats her heart; Spurns enviou"},{"id":"hamlet_4_6","play":"Hamlet","act":4,"scene":6,"location":"","summary":"Horatio receives Hamlet\u2019s letter explaining his escape.","keywords":["letter","Horatio"],"text":"ELSINORE. Another room in the Castle.\n[Enter Horatio with an Attendant.]\nHORATIO. What are they that would speak with me?\nSERVANT. Seafaring men, sir. They say they have letters for you.\nHORATIO. Let them come in.\n[Exit Attendant.]\n[I do not know from what part of the world]\n[I should be greeted, if not from Lord Hamlet.]\n[Enter Sailors.]\nSAILOR. G"},{"id":"hamlet_4_7","play":"Hamlet","act":4,"scene":7,"location":"","summary":"Claudius and Laertes plot Hamlet\u2019s death; Ophelia\u2019s drowning is reported.","keywords":["Laertes","duel","Ophelia"],"text":"ELSINORE. Another room in the Castle.\n[Enter King and Laertes.]\nCLAUDIUS. Now must your conscience my acquittance seal, And You must put me in your heart for friend, Sith you have heard, and with a knowing ear, That he which hath your noble father slain Pursued my life.\nLAERTES. It well appears. But tell me Why you proceeded not against these feats"},{"id":"hamlet_5_1","play":"Hamlet","act":5,"scene":1,"location":"","summary":"Hamlet reflects on death in the graveyard and confronts Laertes at Ophelia\u2019s funeral.","keywords":["graveyard","mortality"],"text":"ELSINORE. A churchyard.\n[Enter two Clowns, [with spades and pickaxes].]\nCLOWN. Is she to be buried in Christian burial when she wilfully seeks her own salvation?\nOTHER. I tell thee she is; therefore make her grave straight. The crowner hath sate on her, and finds it Christian burial.\nCLOWN. How can that be, unless she drown'd herself in her own def"},{"id":"hamlet_5_2","play":"Hamlet","act":5,"scene":2,"location":"","summary":"The duel ends in multiple deaths; Hamlet kills Claudius and Fortinbras takes control.","keywords":["duel","Claudius","Fortinbras"],"text":"ELSINORE. A hall in the Castle.\n[Enter Hamlet and Horatio.]\nHAMLET. So much for this, sir; now shall you see the other. You do remember all the circumstance?\nHORATIO. Remember it, my lord!\nHAMLET. Sir, in my heart there was a kind of fighting That would not let me sleep. Methought I lay Worse than the mutinies in the bilboes. Rashly- And prais'd be"},{"id":"macbeth_1_1","play":"Macbeth","act":1,"scene":1,"location":"A desert place. Thunder and lightning","summary":"The witches gather and set up the play\u2019s atmosphere of moral confusion.","keywords":["witches","prophecy","foul and fair"],"text":"[Enter three Witches.]\nFIRST WITCH. When shall we three meet again? In thunder, lightning, or in rain?\nSECOND WITCH. When the hurlyburly's done, When the battle's lost and won.\nTHIRD WITCH. That will be ere the set of sun.\nFIRST WITCH. Where the place?\nSECOND WITCH. Upon the heath.\nTHIRD WITCH. There to meet with Macbeth.\nFIRST WITCH. I come, Graym"},{"id":"macbeth_1_2","play":"Macbeth","act":1,"scene":2,"location":"A camp near Forres. Alarum within","summary":"Duncan hears of Macbeth\u2019s bravery and rewards him with Cawdor\u2019s title.","keywords":["battle","Cawdor","Duncan"],"text":"[Enter Duncan, Malcolm, Donalbain, Lennox, with Attendants,]\n[meeting a bleeding Sergeant.]\nDUNCAN. What bloody man is that? He can report, As seemeth by his plight, of the revolt The newest state.\nMALCOLM. This is the sergeant Who like a good and hardy soldier fought 'Gainst my captivity. Hail, brave friend! Say to the King the knowledge of the br"},{"id":"macbeth_1_3","play":"Macbeth","act":1,"scene":3,"location":"A heath. Thunder","summary":"The witches greet Macbeth with prophecies that awaken his ambition.","keywords":["prophecy","Macbeth","Banquo"],"text":"[Enter the three Witches.]\nFIRST WITCH. Where hast thou been, sister?\nSECOND WITCH. Killing swine.\nTHIRD WITCH. Sister, where thou?\nFIRST WITCH. A sailor's wife had chestnuts in her lap, And mounch'd, and mounch'd, and mounch'd. \"Give me,\" quoth I. \"Aroint thee, witch!\" the rump-fed ronyon cries. Her husband's to Aleppo gone, master o' the Tiger; B"},{"id":"macbeth_1_4","play":"Macbeth","act":1,"scene":4,"location":"","summary":"Duncan names Malcolm heir, creating an obstacle to Macbeth\u2019s ambition.","keywords":["Malcolm","succession","ambition"],"text":"FORRES. The palace.\nFLOURISH. Enter Duncan, Malcolm, Donalbain, Lennox, and Attendants.\nDUNCAN. Is execution done on Cawdor? Are not Those in commission yet return'd?\nMALCOLM. My liege, They are not yet come back. But I have spoke With one that saw him die, who did report That very frankly he confess'd his treasons, Implored your Highness' pardon, "},{"id":"macbeth_1_5","play":"Macbeth","act":1,"scene":5,"location":"","summary":"Lady Macbeth reads Macbeth\u2019s letter and resolves to push him toward murder.","keywords":["Lady Macbeth","letter","murder"],"text":"INVERNESS. Macbeth's castle.\n[Enter Lady Macbeth, reading a letter.]\nLADY MACBETH. \"They met me in the day of success, and I have learned by the perfectest report they have more in them than mortal knowledge. When I burned in desire to question them further, they made themselves air, into which they vanished. Whiles I stood rapt in the wonder of it"},{"id":"macbeth_1_6","play":"Macbeth","act":1,"scene":6,"location":"Before Macbeth's castle.  Hautboys and torches","summary":"Duncan arrives at Macbeth\u2019s castle, unaware of the planned betrayal.","keywords":["Duncan","castle","irony"],"text":"[Enter Duncan, Malcolm, Donalbain, Banquo, Lennox, Macduff, Ross,]\n[Angus,]\n[and Attendants.]\nDUNCAN. This castle hath a pleasant seat; the air Nimbly and sweetly recommends itself Unto our gentle senses.\nBANQUO. This guest of summer, The temple-haunting martlet, does approve By his loved mansionry that the heaven's breath Smells wooingly here. No "},{"id":"macbeth_2_1","play":"Macbeth","act":2,"scene":1,"location":"","summary":"Macbeth sees a visionary dagger and moves toward Duncan\u2019s chamber.","keywords":["dagger","vision","guilt"],"text":"INVERNESS. Court of Macbeth's castle.\n[Enter Banquo and Fleance, bearing a torch before him.]\nBANQUO. How goes the night, boy?\nFLEANCE. The moon is down; I have not heard the clock.\nBANQUO. And she goes down at twelve.\nFLEANCE. I take't 'tis later, sir.\nBANQUO. Hold, take my sword. There's husbandry in heaven, Their candles are all out. Take thee t"},{"id":"macbeth_2_2","play":"Macbeth","act":2,"scene":2,"location":"The same","summary":"Macbeth murders Duncan, and the couple reacts to guilt and fear.","keywords":["Duncan","murder","blood"],"text":"[Enter Lady Macbeth.]\nLADY MACBETH. That which hath made them drunk hath made me bold; What hath quench'd them hath given me fire. Hark! Peace! It was the owl that shriek'd, the fatal bellman, Which gives the stern'st good night. He is about it: The doors are open, and the surfeited grooms Do mock their charge with snores. I have drugg'd their poss"},{"id":"macbeth_2_3","play":"Macbeth","act":2,"scene":3,"location":"The same","summary":"Duncan\u2019s murder is discovered and suspicion begins to spread.","keywords":["discovery","suspicion","Duncan"],"text":"[Enter a Porter. Knocking within.]\nPORTER. Here's a knocking indeed! If a man were porter of Hell Gate, he should have old turning the key. [Knocking within.] Knock, knock, knock! Who's there, i' the name of Belzebub? Here's a farmer that hanged himself on th' expectation of plenty. Come in time! Have napkins enow about you; here you'll sweat for't"},{"id":"macbeth_2_4","play":"Macbeth","act":2,"scene":4,"location":"Outside Macbeth's castle","summary":"Strange events signal disorder; Macbeth is named king after Duncan\u2019s sons flee.","keywords":["disorder","kingship"],"text":"[Enter Ross with an Old Man.]\nOLD MAN. Threescore and ten I can remember well, Within the volume of which time I have seen Hours dreadful and things strange, but this sore night Hath trifled former knowings.\nROSS. Ah, good father, Thou seest the heavens, as troubled with man's act, Threaten his bloody stage. By the clock 'tis day, And yet dark nigh"},{"id":"macbeth_3_1","play":"Macbeth","act":3,"scene":1,"location":"","summary":"Macbeth fears Banquo and arranges to murder him and Fleance.","keywords":["Banquo","Fleance","paranoia"],"text":"FORRES. The palace.\n[Enter Banquo.]\nBANQUO. Thou hast it now: King, Cawdor, Glamis, all, As the weird women promised, and I fear Thou play'dst most foully for't; yet it was said It should not stand in thy posterity, But that myself should be the root and father Of many kings. If there come truth from them (As upon thee, Macbeth, their speeches shin"},{"id":"macbeth_3_2","play":"Macbeth","act":3,"scene":2,"location":"The palace","summary":"Macbeth and Lady Macbeth reflect on insecurity after gaining power.","keywords":["insecurity","power"],"text":"[Enter Lady Macbeth and a Servant.]\nLADY MACBETH. Is Banquo gone from court?\nSERVANT. Ay, madam, but returns again tonight.\nLADY MACBETH. Say to the King I would attend his leisure For a few words.\nSERVANT. Madam, I will.                                  Exit.\nLADY MACBETH. Nought's had, all's spent, Where our desire is got without content. 'Tis sa"},{"id":"macbeth_3_3","play":"Macbeth","act":3,"scene":3,"location":"A park near the palace","summary":"Banquo is murdered, but Fleance escapes.","keywords":["Banquo","Fleance","murder"],"text":"[Enter three Murtherers.]\nFIRST MURTHERER. But who did bid thee join with us?\nTHIRD MURTHERER. Macbeth.\nSECOND MURTHERER. He needs not our mistrust, since he delivers Our offices and what we have to do To the direction just.\nFIRST MURTHERER. Then stand with us. The west yet glimmers with some streaks of day; Now spurs the lated traveler apace To ga"},{"id":"macbeth_3_4","play":"Macbeth","act":3,"scene":4,"location":"A Hall in the palace. A banquet prepared","summary":"Banquo\u2019s ghost appears at Macbeth\u2019s banquet, revealing Macbeth\u2019s instability.","keywords":["ghost","banquet","guilt"],"text":"[Enter Macbeth, Lady Macbeth, Ross, Lennox, Lords, and Attendants.]\nMACBETH. You know your own degrees; sit down. At first And last the hearty welcome.\nLORDS. Thanks to your Majesty.\nMACBETH. Ourself will mingle with society And play the humble host. Our hostess keeps her state, but in best time We will require her welcome.\nLADY MACBETH. Pronounce "},{"id":"macbeth_3_5","play":"Macbeth","act":3,"scene":5,"location":"A heath. Thunder","summary":"Hecate prepares to mislead Macbeth further.","keywords":["Hecate","witches"],"text":"[Enter the three Witches, meeting Hecate.]\nFIRST WITCH. Why, how now, Hecate? You look angerly.\nHECATE. Have I not reason, beldams as you are, Saucy and overbold? How did you dare To trade and traffic with Macbeth In riddles and affairs of death, And I, the mistress of your charms, The close contriver of all harms, Was never call'd to bear my part,"},{"id":"macbeth_3_6","play":"Macbeth","act":3,"scene":6,"location":"","summary":"Scottish nobles discuss Macbeth\u2019s tyranny and hope for resistance.","keywords":["tyranny","resistance"],"text":"FORRES. The palace.\n[Enter Lennox and another Lord.]\nLENNOX. My former speeches have but hit your thoughts, Which can interpret farther; only I say Thing's have been strangely borne. The gracious Duncan Was pitied of Macbeth; marry, he was dead. And the right valiant Banquo walk'd too late, Whom, you may say, if't please you, Fleance kill'd, For Fl"},{"id":"macbeth_4_1","play":"Macbeth","act":4,"scene":1,"location":"A cavern. In the middle, a boiling cauldron. Thunder","summary":"The witches give Macbeth ambiguous prophecies that make him overconfident.","keywords":["apparitions","prophecy"],"text":"[Enter the three Witches.]\nFIRST WITCH. Thrice the brinded cat hath mew'd.\nSECOND WITCH. Thrice and once the hedge-pig whined.\nTHIRD WITCH. Harpier cries, \"'Tis time, 'tis time.\"\nFIRST WITCH. Round about the cauldron go; In the poison'd entrails throw. Toad, that under cold stone Days and nights has thirty-one Swelter'd venom sleeping got, Boil tho"},{"id":"macbeth_4_2","play":"Macbeth","act":4,"scene":2,"location":"","summary":"Macbeth\u2019s agents murder Lady Macduff and her son.","keywords":["Lady Macduff","tyranny"],"text":"FIFE. Macduff's castle.\n[Enter Lady Macduff, her Son, and Ross.]\nLADY MACDUFF. What had he done, to make him fly the land?\nROSS. You must have patience, madam.\nLADY MACDUFF. He had none; His flight was madness. When our actions do not, Our fears do make us traitors.\nROSS. You know not Whether it was his wisdom or his fear.\nLADY MACDUFF. Wisdom? To "},{"id":"macbeth_4_3","play":"Macbeth","act":4,"scene":3,"location":"","summary":"Malcolm tests Macduff, and Macduff learns his family has been murdered.","keywords":["Malcolm","Macduff","grief"],"text":"ENGLAND. Before the King's palace.\n[Enter Malcolm and Macduff.]\nMALCOLM. Let us seek out some desolate shade and there Weep our sad bosoms empty.\nMACDUFF. Let us rather Hold fast the mortal sword, and like good men Bestride our downfall'n birthdom. Each new morn New widows howl, new orphans cry, new sorrows Strike heaven on the face, that it resoun"},{"id":"macbeth_5_1","play":"Macbeth","act":5,"scene":1,"location":"","summary":"Lady Macbeth sleepwalks and reveals torment over Duncan\u2019s murder.","keywords":["sleepwalking","guilt"],"text":"DUNSINANE. Anteroom in the castle.\n[Enter a Doctor of Physic and a Waiting Gentlewoman.]\nDOCTOR. I have two nights watched with you, but can perceive no truth in your report. When was it she last walked?\nGENTLEWOMAN. Since his Majesty went into the field, I have seen her rise from her bed, throw her nightgown upon her, unlock her closet, take forth"},{"id":"macbeth_5_2","play":"Macbeth","act":5,"scene":2,"location":"The country near Dunsinane. Drum and colors","summary":"Scottish forces gather against Macbeth.","keywords":["rebellion","Scotland"],"text":"[Enter Menteith, Caithness, Angus, Lennox, and Soldiers.]\nMENTEITH. The English power is near, led on by Malcolm, His uncle Siward, and the good Macduff. Revenges burn in them, for their dear causes Would to the bleeding and the grim alarm Excite the mortified man.\nANGUS. Near Birnam Wood Shall we well meet them; that way are they coming.\nCAITHNESS"},{"id":"macbeth_5_3","play":"Macbeth","act":5,"scene":3,"location":"","summary":"Macbeth clings to prophecy while preparing for battle.","keywords":["prophecy","battle"],"text":"DUNSINANE. A room in the castle.\n[Enter Macbeth, Doctor, and Attendants.]\nMACBETH. Bring me no more reports; let them fly all! Till Birnam Wood remove to Dunsinane I cannot taint with fear. What's the boy Malcolm? Was he not born of woman? The spirits that know All mortal consequences have pronounced me thus: \"Fear not, Macbeth; no man that's born "},{"id":"macbeth_5_4","play":"Macbeth","act":5,"scene":4,"location":"Country near Birnam Wood. Drum and colors","summary":"Malcolm\u2019s army disguises itself with branches from Birnam Wood.","keywords":["Birnam Wood","strategy"],"text":"[Enter Malcolm, old Seward and his Son, Macduff, Menteith,]\n[Caithness,]\n[Angus, Lennox, Ross, and Soldiers, marching.]\nMALCOLM. Cousins, I hope the days are near at hand That chambers will be safe.\nMENTEITH. We doubt it nothing.\nSIWARD. What wood is this before us?\nMENTEITH. The Wood of Birnam.\nMALCOLM. Let every soldier hew him down a bough, And "},{"id":"macbeth_5_5","play":"Macbeth","act":5,"scene":5,"location":"","summary":"Macbeth hears of Lady Macbeth\u2019s death and Birnam Wood\u2019s movement.","keywords":["death","Birnam Wood"],"text":"DUNSINANE. Within the castle.\n[Enter Macbeth, Seyton, and Soldiers, with drum and colors.]\nMACBETH. Hang out our banners on the outward walls; The cry is still, \"They come!\" Our castle's strength Will laugh a siege to scorn. Here let them lie Till famine and the ague eat them up. Were they not forced with those that should be ours, We might have me"},{"id":"macbeth_5_6","play":"Macbeth","act":5,"scene":6,"location":"","summary":"Malcolm\u2019s forces begin the assault.","keywords":["assault","battle"],"text":"DUNSINANE. Before the castle.\n[Enter Malcolm, old Siward, Macduff, and their Army, with boughs.]\n[Drum and colors.]\nMALCOLM. Now near enough; your leavy screens throw down, And show like those you are. You, worthy uncle, Shall with my cousin, your right noble son, Lead our first battle. Worthy Macduff and we Shall take upon 's what else remains to "},{"id":"macbeth_5_7","play":"Macbeth","act":5,"scene":7,"location":"","summary":"Macbeth fights desperately, trusting the prophecy.","keywords":["combat","prophecy"],"text":"DUNSINANE. Before the castle.  Alarums.\n[Enter Macbeth.]\nMACBETH. They have tied me to a stake; I cannot fly, But bear-like I must fight the course. What's he That was not born of woman? Such a one Am I to fear, or none.\n[Enter young Siward.]\nYOUNG SIWARD. What is thy name?\nMACBETH. Thou'lt be afraid to hear it.\nYOUNG SIWARD. No, though thou call's"},{"id":"macbeth_5_8","play":"Macbeth","act":5,"scene":8,"location":"Another part of the field","summary":"Macduff reveals the prophecy\u2019s loophole and kills Macbeth.","keywords":["Macduff","death"],"text":"[Enter Macbeth.]\nMACBETH. Why should I play the Roman fool and die On mine own sword? Whiles I see lives, the gashes Do better upon them.\n[Enter Macduff.]\nMACDUFF. Turn, hell hound, turn!\nMACBETH. Of all men else I have avoided thee. But get thee back, my soul is too much charged With blood of thine already.\nMACDUFF. I have no words. My voice is in"},{"id":"macbeth_5_9","play":"Macbeth","act":5,"scene":9,"location":"","summary":"Malcolm is restored as king and order returns.","keywords":["Malcolm","restoration"],"text":"RETREAT. Flourish. Enter, with drum and colors, Malcolm, old Siward, Ross, the other Thanes, and Soldiers.\nMALCOLM. I would the friends we miss were safe arrived.\nSIWARD. Some must go off, and yet, by these I see, So great a day as this is cheaply bought.\nMALCOLM. Macduff is missing, and your noble son.\nROSS. Your son, my lord, has paid a soldier's"},{"id":"romeo_and_juliet_0_0","play":"Romeo and Juliet","act":0,"scene":0,"location":"Prologue","summary":"The prologue introduces the feud and announces that the lovers\u2019 deaths will end it.","keywords":["prologue","feud","fate"],"text":"[Enter Chorus.]\nCHORUS. Two households, both alike in dignity, In fair Verona, where we lay our scene, From ancient grudge break to new mutiny, Where civil blood makes civil hands unclean. From forth the fatal loins of these two foes A pair of star-cross'd lovers take their life; Whose misadventur'd piteous overthrows Doth with their death bury the"},{"id":"romeo_and_juliet_1_1","play":"Romeo and Juliet","act":1,"scene":1,"location":"","summary":"A street fight shows the feud; Romeo is lovesick for Rosaline.","keywords":["feud","Romeo","Rosaline"],"text":"VERONA. A public place.\n[Enter Sampson and Gregory (with swords and bucklers) of the house]\n[of Capulet.]\nSAMPSON. Gregory, on my word, we'll not carry coals.\nGREGORY. No, for then we should be colliers.\nSAMPSON. I mean, an we be in choler, we'll draw.\nGREGORY. Ay, while you live, draw your neck out of collar.\nSAMPSON. I strike quickly, being moved"},{"id":"romeo_and_juliet_1_2","play":"Romeo and Juliet","act":1,"scene":2,"location":"A Street","summary":"Paris asks to marry Juliet, while Romeo learns about the Capulet feast.","keywords":["Paris","Juliet","feast"],"text":"[Enter Capulet, County Paris, and [Servant] -the Clown.]\nCAPULET. But Montague is bound as well as I, In penalty alike; and 'tis not hard, I think, For men so old as we to keep the peace.\nPAR. Of honourable reckoning are you both, And pity 'tis you liv'd at odds so long. But now, my lord, what say you to my suit?\nCAPULET. But saying o'er what I hav"},{"id":"romeo_and_juliet_1_3","play":"Romeo and Juliet","act":1,"scene":3,"location":"Capulet's house","summary":"Lady Capulet and the Nurse discuss Paris as a husband for Juliet.","keywords":["Juliet","marriage","Nurse"],"text":"[Enter Capulet's Wife, and Nurse.]\nWIFE. Nurse, where's my daughter? Call her forth to me.\nNURSE. Now, by my maidenhead at twelve year old, I bade her come. What, lamb! what ladybird! God forbid! Where's this girl? What, Juliet!\n[Enter Juliet.]\nJULIET. How now? Who calls?\nNURSE. Your mother.\nJULIET. Madam, I am here. What is your will?\nWIFE. This i"},{"id":"romeo_and_juliet_1_4","play":"Romeo and Juliet","act":1,"scene":4,"location":"A street","summary":"Romeo and friends prepare for the Capulet party; Mercutio mocks dreams.","keywords":["Mercutio","dreams"],"text":"[Enter Romeo, Mercutio, Benvolio, with five or six other Maskers;]\n[Torchbearers.]\nROMEO. What, shall this speech be spoke for our excuse? Or shall we on without apology?\nBENVOLIO. The date is out of such prolixity. We'll have no Cupid hoodwink'd with a scarf, Bearing a Tartar's painted bow of lath, Scaring the ladies like a crowkeeper; Nor no with"},{"id":"romeo_and_juliet_1_5","play":"Romeo and Juliet","act":1,"scene":5,"location":"Capulet's house","summary":"Romeo and Juliet meet and fall in love before learning they are from enemy families.","keywords":["meeting","love","feud"],"text":"[Servingmen come forth with napkins.]\n[1. Serv. Where's Potpan, that he helps not to take away?]\n[He shift a trencher! he scrape a trencher!]\n[2. Serv. When good manners shall lie all in one or two men's]\n[hands,]\n[and they unwash'd too, 'tis a foul thing.]\n[1. Serv. Away with the join-stools, remove the court-cubbert,]\n[look]\n[to the plate. Good t"},{"id":"romeo_and_juliet_2_1","play":"Romeo and Juliet","act":2,"scene":1,"location":"A lane by the wall of Capulet's orchard","summary":"Romeo hides from his friends after the feast.","keywords":["Romeo","secrecy"],"text":"[Enter Romeo alone.]\nROMEO. Can I go forward when my heart is here? Turn back, dull earth, and find thy centre out.\n[Climbs the wall and leaps down within it.]\n[Enter Benvolio with Mercutio.]\nBENVOLIO. Romeo! my cousin Romeo! Romeo!\nMERCUTIO. He is wise, And, on my life, hath stol'n him home to bed.\nBENVOLIO. He ran this way, and leapt this orchard"},{"id":"romeo_and_juliet_2_2","play":"Romeo and Juliet","act":2,"scene":2,"location":"Capulet's orchard","summary":"Romeo and Juliet confess love and plan marriage in the balcony scene.","keywords":["balcony","marriage"],"text":"[Enter Romeo.]\nROMEO. He jests at scars that never felt a wound.\n[Enter Juliet above at a window.]\n[But soft! What light through yonder window breaks?]\n[It is the East, and Juliet is the sun!]\n[Arise, fair sun, and kill the envious moon,]\n[Who is already sick and pale with grief]\n[That thou her maid art far more fair than she.]\n[Be not her maid, si"},{"id":"romeo_and_juliet_2_3","play":"Romeo and Juliet","act":2,"scene":3,"location":"Friar Laurence's cell","summary":"Friar Laurence agrees to marry the lovers, hoping to end the feud.","keywords":["Friar Laurence","marriage"],"text":"[Enter Friar, [Laurence] alone, with a basket.]\nFRIAR LAURENCE. The grey-ey'd morn smiles on the frowning night, Check'ring the Eastern clouds with streaks of light; And flecked darkness like a drunkard reels From forth day's path and Titan's fiery wheels. Non, ere the sun advance his burning eye The day to cheer and night's dank dew to dry, I must"},{"id":"romeo_and_juliet_2_4","play":"Romeo and Juliet","act":2,"scene":4,"location":"A street","summary":"Romeo arranges marriage plans through the Nurse.","keywords":["Nurse","message"],"text":"[Enter Benvolio and Mercutio.]\nMERCUTIO. Where the devil should this Romeo be? Came he not home to-night?\nBENVOLIO. Not to his father's. I spoke with his man.\nMERCUTIO. Why, that same pale hard-hearted wench, that Rosaline, Torments him so that he will sure run mad.\nBENVOLIO. Tybalt, the kinsman to old Capulet, Hath sent a letter to his father's ho"},{"id":"romeo_and_juliet_2_5","play":"Romeo and Juliet","act":2,"scene":5,"location":"Capulet's orchard","summary":"The Nurse tells Juliet about Romeo\u2019s marriage plan.","keywords":["Nurse","Juliet"],"text":"[Enter Juliet.]\nJULIET. The clock struck nine when I did send the nurse; In half an hour she promis'd to return. Perchance she cannot meet him. That's not so. O, she is lame! Love's heralds should be thoughts, Which ten times faster glide than the sun's beams Driving back shadows over low'ring hills. Therefore do nimble-pinion'd doves draw Love, An"},{"id":"romeo_and_juliet_2_6","play":"Romeo and Juliet","act":2,"scene":6,"location":"Friar Laurence's cell","summary":"Romeo and Juliet marry secretly.","keywords":["secret marriage"],"text":"[Enter Friar [Laurence] and Romeo.]\nFRIAR LAURENCE. So smile the heavens upon this holy act That after-hours with sorrow chide us not!\nROMEO. Amen, amen! But come what sorrow can, It cannot countervail the exchange of joy That one short minute gives me in her sight. Do thou but close our hands with holy words, Then love-devouring death do what he d"},{"id":"romeo_and_juliet_3_1","play":"Romeo and Juliet","act":3,"scene":1,"location":"A public place","summary":"Tybalt kills Mercutio; Romeo kills Tybalt and is banished.","keywords":["Tybalt","Mercutio","banishment"],"text":"[Enter Mercutio, Benvolio, and Men.]\nBENVOLIO. I pray thee, good Mercutio, let's retire. The day is hot, the Capulets abroad. And if we meet, we shall not scape a brawl, For now, these hot days, is the mad blood stirring.\nMERCUTIO. Thou art like one of these fellows that, when he enters the confines of a tavern, claps me his sword upon the table an"},{"id":"romeo_and_juliet_3_2","play":"Romeo and Juliet","act":3,"scene":2,"location":"Capulet's orchard","summary":"Juliet learns Romeo killed Tybalt and is torn between love and family loyalty.","keywords":["Juliet","Tybalt","conflict"],"text":"[Enter Juliet alone.]\nJULIET. Gallop apace, you fiery-footed steeds, Towards Phoebus' lodging! Such a wagoner As Phaeton would whip you to the West And bring in cloudy night immediately. Spread thy close curtain, love-performing night, That runaway eyes may wink, and Romeo Leap to these arms untalk'd of and unseen. Lovers can see to do their amorou"},{"id":"romeo_and_juliet_3_3","play":"Romeo and Juliet","act":3,"scene":3,"location":"Friar Laurence's cell","summary":"Romeo despairs over banishment while Friar Laurence gives advice.","keywords":["banishment","Friar Laurence"],"text":"[Enter Friar [Laurence].]\nFRIAR LAURENCE. Romeo, come forth; come forth, thou fearful man. Affliction is enanmour'd of thy parts, And thou art wedded to calamity.\n[Enter Romeo.]\nROMEO. Father, what news? What is the Prince's doom What sorrow craves acquaintance at my hand That I yet know not?\nFRIAR LAURENCE. Too familiar Is my dear son with such so"},{"id":"romeo_and_juliet_3_4","play":"Romeo and Juliet","act":3,"scene":4,"location":"Capulet's house","summary":"Capulet promises Paris that Juliet will marry him.","keywords":["Capulet","Paris"],"text":"[Enter Old Capulet, his Wife, and Paris.]\nCAPULET. Things have fall'n out, sir, so unluckily That we have had no time to move our daughter. Look you, she lov'd her kinsman Tybalt dearly, And so did I. Well, we were born to die. 'Tis very late; she'll not come down to-night. I promise you, but for your company, I would have been abed an hour ago.\nPA"},{"id":"romeo_and_juliet_3_5","play":"Romeo and Juliet","act":3,"scene":5,"location":"Capulet's orchard","summary":"Romeo and Juliet part, and Juliet resists her father\u2019s marriage plan.","keywords":["farewell","forced marriage"],"text":"[Enter Romeo and Juliet aloft, at the Window.]\nJULIET. Wilt thou be gone? It is not yet near day. It was the nightingale, and not the lark, That pierc'd the fearful hollow of thine ear. Nightly she sings on yond pomegranate tree. Believe me, love, it was the nightingale.\nROMEO. It was the lark, the herald of the morn; No nightingale. Look, love, wh"},{"id":"romeo_and_juliet_4_1","play":"Romeo and Juliet","act":4,"scene":1,"location":"Friar Laurence's cell","summary":"Juliet seeks help and receives Friar Laurence\u2019s potion plan.","keywords":["potion","plan"],"text":"[Enter Friar, [Laurence] and County Paris.]\nFRIAR LAURENCE. On Thursday, sir? The time is very short.\nPAR. My father Capulet will have it so, And I am nothing slow to slack his haste.\nFRIAR LAURENCE. You say you do not know the lady's mind. Uneven is the course; I like it not.\nPAR. Immoderately she weeps for Tybalt's death, And therefore have I lit"},{"id":"romeo_and_juliet_4_2","play":"Romeo and Juliet","act":4,"scene":2,"location":"Capulet's house","summary":"Juliet pretends obedience, causing the wedding to be moved earlier.","keywords":["obedience","deception"],"text":"[Enter Father Capulet, Mother, Nurse, and Servingmen,]\n[two or three.]\nCAPULET. So many guests invite as here are writ.\n[Exit a Servingman.]\n[Sirrah, go hire me twenty cunning cooks.]\nSERV. You shall have none ill, sir; for I'll try if they can lick their fingers.\nCAPULET. How canst thou try them so?\nSERV. Marry, sir, 'tis an ill cook that cannot l"},{"id":"romeo_and_juliet_4_3","play":"Romeo and Juliet","act":4,"scene":3,"location":"Juliet's chamber","summary":"Juliet drinks the potion despite fear.","keywords":["potion","fear"],"text":"[Enter Juliet and Nurse.]\nJULIET. Ay, those attires are best; but, gentle nurse, I pray thee leave me to myself to-night; For I have need of many orisons To move the heavens to smile upon my state, Which, well thou knowest, is cross and full of sin.\n[Enter Mother.]\nMOTHER. What, are you busy, ho? Need you my help?\nJULIET. No, madam; we have cull'd "},{"id":"romeo_and_juliet_4_4","play":"Romeo and Juliet","act":4,"scene":4,"location":"Capulet's house","summary":"The Capulet household prepares for the wedding.","keywords":["wedding"],"text":"[Enter Lady of the House and Nurse.]\nLADY. Hold, take these keys and fetch more spices, nurse.\nNURSE. They call for dates and quinces in the pastry.\n[Enter Old Capulet.]\nCAPULET. Come, stir, stir, stir! The second cock hath crow'd, The curfew bell hath rung, 'tis three o'clock. Look to the bak'd meats, good Angelica; Spare not for cost.\nNURSE. Go, "},{"id":"romeo_and_juliet_4_5","play":"Romeo and Juliet","act":4,"scene":5,"location":"Juliet's chamber","summary":"Juliet is found apparently dead, turning wedding preparations into mourning.","keywords":["apparent death","mourning"],"text":"[Enter Nurse.]\nNURSE. Mistress! what, mistress! Juliet! Fast, I warrant her, she. Why, lamb! why, lady! Fie, you slug-abed! Why, love, I say! madam! sweetheart! Why, bride! What, not a word? You take your pennyworths now! Sleep for a week; for the next night, I warrant, The County Paris hath set up his rest That you shall rest but little. God forgi"},{"id":"romeo_and_juliet_5_1","play":"Romeo and Juliet","act":5,"scene":1,"location":"","summary":"Romeo hears Juliet is dead and buys poison.","keywords":["Romeo","poison"],"text":"MANTUA. A street.\n[Enter Romeo.]\nROMEO. If I may trust the flattering truth of sleep My dreams presage some joyful news at hand. My bosom's lord sits lightly in his throne, And all this day an unaccustom'd spirit Lifts me above the ground with cheerful thoughts. I dreamt my lady came and found me dead (Strange dream that gives a dead man leave to t"},{"id":"romeo_and_juliet_5_2","play":"Romeo and Juliet","act":5,"scene":2,"location":"","summary":"Friar John fails to deliver the explanatory letter.","keywords":["letter","miscommunication"],"text":"VERONA. Friar Laurence's cell.\n[Enter Friar John to Friar Laurence.]\nJOHN. Holy Franciscan friar, brother, ho!\n[Enter Friar Laurence.]\nLAUR. This same should be the voice of Friar John. Welcome from Mantua. What says Romeo? Or, if his mind be writ, give me his letter.\nJOHN. Going to find a barefoot brother out, One of our order, to associate me Her"},{"id":"romeo_and_juliet_5_3","play":"Romeo and Juliet","act":5,"scene":3,"location":"","summary":"Romeo and Juliet die in the tomb, reconciling the families.","keywords":["tomb","death","reconciliation"],"text":"VERONA. A churchyard; in it the monument of the Capulets.\n[Enter Paris and his Page with flowers and [a torch].]\nPAR. Give me thy torch, boy. Hence, and stand aloof. Yet put it out, for I would not be seen. Under yond yew tree lay thee all along, Holding thine ear close to the hollow ground. So shall no foot upon the churchyard tread (Being loose, "}];
+
+// ── Play styling ──────────────────────────────────────────────────────────
+const PLAY_COLOR = {"Hamlet":"#a88fd4","Macbeth":"#d47070","Romeo and Juliet":"#d4a060"};
+const PLAY_BG    = {"Hamlet":"rgba(168,143,212,0.11)","Macbeth":"rgba(212,112,112,0.11)","Romeo and Juliet":"rgba(212,160,96,0.11)"};
+
+// ── State ──────────────────────────────────────────────────────────────────
+let currentMode  = "qa";
+let evPanelOpen  = true;
+let isLoading    = false;
+let lastEvidence = [];
+
+const EXAMPLES = [
+  "Why does Hamlet delay taking revenge?",
+  "What is the role of Lady Macbeth?",
+  "Why does Macbeth kill Duncan?",
+  "Why is Juliet conflicted after Romeo kills Tybalt?",
+  "What is the meaning of To be or not to be?",
+  "How does the family feud shape the tragedy?",
+];
+
+const MODE_TIPS = {
+  qa:       "Factual Q&A mode",
+  explain:  "Explain mode — beginner friendly",
+  evidence: "Evidence mode — source passages",
+  stylised: "Stylised mode — Shakespearean style",
+};
+
+// ── Stopwords for retrieval ───────────────────────────────────────────────
+const STOP = new Set(["the","and","for","are","but","not","you","all","can","her",
+  "was","one","our","out","has","him","his","how","its","now","see","who","did",
+  "let","man","old","say","she","too","use","way","may","that","this","with","from",
+  "they","been","have","what","when","will","than","then","does","into","also",
+  "more","some","such","were","your","had","shall","upon","thou","thee","doth",
+  "hath","mine","yet","art","ere","nay","thy","thus","would","could","should",
+  "which","most","very","just","also","both","even","here","only","then","over"]);
+
+function tokenise(t) {
+  return t.toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/)
+    .filter(w => w.length > 2 && !STOP.has(w));
+}
+
+// Character → play mapping for boosting
+const CHAR_PLAYS = {
+  hamlet:["Hamlet"], ophelia:["Hamlet"], claudius:["Hamlet"],
+  polonius:["Hamlet"], horatio:["Hamlet"], laertes:["Hamlet"],
+  gertrude:["Hamlet"], ghost:["Hamlet"], yorick:["Hamlet"],
+  macbeth:["Macbeth"], duncan:["Macbeth"], banquo:["Macbeth"],
+  macduff:["Macbeth"], malcolm:["Macbeth"], hecate:["Macbeth"],
+  witches:["Macbeth"], fleance:["Macbeth"],
+  romeo:["Romeo and Juliet"], juliet:["Romeo and Juliet"],
+  tybalt:["Romeo and Juliet"], mercutio:["Romeo and Juliet"],
+  benvolio:["Romeo and Juliet"], capulet:["Romeo and Juliet"],
+  montague:["Romeo and Juliet"], friar:["Romeo and Juliet"],
+  nurse:["Romeo and Juliet"], paris:["Romeo and Juliet"],
+};
+
+// ── Retrieval (keyword + semantic scoring) ────────────────────────────────
+function retrieve(query, k=3) {
+  const ql = query.toLowerCase();
+  const qt = tokenise(query);
+
+  return SCENES.map(s => {
+    let sc = 0;
+    const blob = [s.summary, s.keywords.join(" "), s.text].join(" ").toLowerCase();
+
+    // Keyword frequency
+    qt.forEach(t => {
+      const m = (blob.match(new RegExp("\\b"+t+"\\b","g"))||[]).length;
+      if (m) sc += Math.log(1+m) * 2;
+    });
+    // Keyword exact match bonus
+    s.keywords.forEach(k2 => { if (ql.includes(k2.toLowerCase())) sc += 5; });
+    // Summary token overlap
+    tokenise(s.summary).forEach(t => { if (qt.includes(t)) sc += 3; });
+    // Character → play boost
+    Object.entries(CHAR_PLAYS).forEach(([char, plays]) => {
+      if (ql.includes(char) && plays.includes(s.play)) sc += 6;
+    });
+
+    return {s, sc};
+  })
+  .sort((a,b) => b.sc - a.sc)
+  .slice(0, k)
+  .map(x => x.s);
+}
+
+// ── Mode switching ────────────────────────────────────────────────────────
+function setMode(m) {
+  currentMode = m;
+  document.querySelectorAll(".mode-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.mode === m);
+  });
+  document.getElementById("queryInput").placeholder =
+    `Ask a question… (${MODE_TIPS[m]})`;
+}
+
+function toggleEvPanel() {
+  evPanelOpen = !evPanelOpen;
+  const panel  = document.getElementById("evPanel");
+  const toggle = document.getElementById("evToggle");
+  panel.classList.toggle("hidden", !evPanelOpen);
+  toggle.textContent = evPanelOpen ? "◀ Evidence" : "Evidence ▶";
+  toggle.classList.toggle("on", evPanelOpen);
+}
+
+// ── Evidence panel rendering ──────────────────────────────────────────────
+function renderEvidence(scenes) {
+  lastEvidence = scenes;
+  const list  = document.getElementById("evList");
+  const badge = document.getElementById("evBadge");
+  badge.textContent = scenes.length ? `${scenes.length} scenes` : "";
+
+  if (!scenes.length) {
+    list.innerHTML = `<div class="ev-empty"><div style="font-size:28px">📜</div><div>No scenes retrieved.</div></div>`;
+    return;
+  }
+
+  list.innerHTML = scenes.map((s, i) => {
+    const col = PLAY_COLOR[s.play] || "#c9a84c";
+    const bg  = PLAY_BG[s.play]   || "rgba(201,168,76,0.08)";
+    const kws = s.keywords.slice(0,4).map(k =>
+      `<span class="ev-kw" style="background:${bg};color:${col}">${k}</span>`
+    ).join("");
+    const loc = s.location ? ` · ${s.location.slice(0,35)}` : "";
+    return `
+      <div class="ev-card">
+        <div class="ev-play" style="color:${col}">${s.play}</div>
+        <div class="ev-scene">
+          Act ${s.act}, Scene ${s.scene}${loc}
+          <span class="ev-rank">Rank ${i+1}</span>
+        </div>
+        <div class="ev-summary">${s.summary}</div>
+        ${kws ? `<div class="ev-kws">${kws}</div>` : ""}
+      </div>`;
+  }).join("");
+}
+
+// ── Message rendering ─────────────────────────────────────────────────────
+function appendUserMsg(text) {
+  const el = document.createElement("div");
+  el.className = "msg-wrap-user";
+  el.innerHTML = `<div class="msg-user">${escHtml(text)}</div>`;
+  document.getElementById("messages").appendChild(el);
+}
+
+function appendAsstMsg(text, evidence, mode) {
+  const modeLabels = {qa:"Q&A",explain:"Explain",evidence:"Evidence",stylised:"Stylised"};
+  const tags = evidence.map(e => {
+    const col = PLAY_COLOR[e.play] || "#c9a84c";
+    const bg  = PLAY_BG[e.play]   || "rgba(201,168,76,0.08)";
+    return `<span class="ev-tag" style="background:${bg};color:${col};border:1px solid ${col}33">
+              ${e.play} ${e.act}.${e.scene}</span>`;
+  }).join("");
+
+  const el = document.createElement("div");
+  el.className = "msg-wrap-asst";
+  el.innerHTML = `
+    <div class="msg-asst">
+      <div class="asst-meta">
+        <div class="asst-icon">⚜</div>
+        <span class="asst-label">${modeLabels[mode]||"Answer"} · RAG · Phi-2</span>
+      </div>
+      <div class="asst-text">${escHtml(text)}</div>
+      ${evidence.length ? `
+        <div class="ev-tags">
+          <span class="ev-label">Evidence:</span>${tags}
+        </div>` : ""}
+    </div>`;
+  document.getElementById("messages").appendChild(el);
+}
+
+function showTyping() {
+  const el = document.createElement("div");
+  el.className = "msg-wrap-asst"; el.id = "typing-indicator";
+  el.innerHTML = `
+    <div class="typing">
+      <div class="dot dot1"></div>
+      <div class="dot dot2"></div>
+      <div class="dot dot3"></div>
+      <span class="typing-text">Retrieving &amp; generating…</span>
+    </div>`;
+  document.getElementById("messages").appendChild(el);
+  scrollBottom();
+}
+
+function removeTyping() {
+  const el = document.getElementById("typing-indicator");
+  if (el) el.remove();
+}
+
+function scrollBottom() {
+  const msgs = document.getElementById("messages");
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+// ── API call (uses Anthropic Claude API embedded in artifact) ─────────────
+async function callLLM(query, retrieved, mode) {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, mode })
+  });
+  if (!res.ok) throw new Error(`Server error ${res.status}`);
+  const data = await res.json();
+  return data.answer || "Unable to generate an answer.";
+}
+
+// ── Main send function ────────────────────────────────────────────────────
+async function sendQuery(prefill) {
+  const input = document.getElementById("queryInput");
+  const query = (prefill || input.value).trim();
+  if (!query || isLoading) return;
+
+  // Remove welcome screen on first message
+  const welcome = document.querySelector(".welcome");
+  if (welcome) welcome.remove();
+
+  input.value = "";
+  isLoading   = true;
+  document.getElementById("sendBtn").disabled = true;
+
+  appendUserMsg(query);
+  showTyping();
+  scrollBottom();
+
+  // Retrieve relevant scenes
+  const retrieved = retrieve(query, 3);
+  renderEvidence(retrieved);
+
+  // Generate answer via API
+  let answer;
+  try {
+    answer = await callLLM(query, retrieved, currentMode);
+  } catch(e) {
+    answer = "Connection error. Please check your network and try again.";
+  }
+
+  removeTyping();
+  appendAsstMsg(answer, retrieved, currentMode);
+  scrollBottom();
+
+  isLoading = false;
+  document.getElementById("sendBtn").disabled = false;
+  input.focus();
+}
+
+function escHtml(t) {
+  return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+(function init() {
+  const grid = document.getElementById("examples");
+  EXAMPLES.forEach(e => {
+    const btn = document.createElement("button");
+    btn.className = "example-btn";
+    btn.textContent = e;
+    btn.onclick = () => sendQuery(e);
+    grid.appendChild(btn);
+  });
+})();
+</script>
+</body>
+</html>
