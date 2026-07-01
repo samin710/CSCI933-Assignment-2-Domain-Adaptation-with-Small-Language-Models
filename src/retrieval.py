@@ -1,6 +1,5 @@
 """
 Embedding and retrieval utilities.
-CSCI433/933 Assignment 2 — built on the provided starter retrieval.py.
 
 The starter used sklearn cosine_similarity. This implementation preserves
 the same EmbeddingRetriever class and interface, adds embedding caching

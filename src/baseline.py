@@ -1,6 +1,5 @@
 """
 Baseline system.
-CSCI433/933 Assignment 2 — implements the starter baseline.py scaffold.
 
 Strategy: PROMPT-ONLY generation with NO retrieval.
   The SLM answers using only its trained knowledge — no Shakespeare text

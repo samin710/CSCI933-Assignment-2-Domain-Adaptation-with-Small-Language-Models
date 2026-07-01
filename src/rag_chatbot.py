@@ -1,6 +1,5 @@
 """
 Shakespeare-Aware RAG Chatbot.
-CSCI433/933 Assignment 2 — implements the starter rag_chatbot.py scaffold.
 
 Preserves all starter functions:
   load_system_prompt(), build_rag_prompt(), generate_answer(), main()

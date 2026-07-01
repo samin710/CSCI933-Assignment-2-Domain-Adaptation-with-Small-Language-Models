@@ -1,6 +1,5 @@
 """
 Chunking utilities.
-CSCI433/933 Assignment 2 — built on the provided starter chunking.py.
 
 Chunking strategy chosen: ENHANCED SCENE-LEVEL CHUNKING
 ─────────────────────────────────────────────────────────

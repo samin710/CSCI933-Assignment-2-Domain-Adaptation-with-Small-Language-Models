@@ -1,6 +1,5 @@
 """
 Data loading utilities.
-CSCI433/933 Assignment 2 — built on the provided starter data_loader.py.
 
 The provided dataset has this structure:
     { "metadata": {...}, "scenes": [ {scene_record}, ... ] }

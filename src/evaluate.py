@@ -1,6 +1,5 @@
 """
 Evaluation script.
-CSCI433/933 Assignment 2 — extends the provided starter evaluate.py scaffold.
 
 Runs all 15 questions (6 instructor + 9 group-designed) through both
 the baseline and RAG systems, then writes a scored CSV template.

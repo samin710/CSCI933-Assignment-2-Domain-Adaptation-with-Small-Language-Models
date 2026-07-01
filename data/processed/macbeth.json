@@ -4,7 +4,7 @@
     "author": "William Shakespeare",
     "source": "Project Gutenberg",
     "source_url": "https://www.gutenberg.org/cache/epub/1795/pg1795.txt",
-    "dataset_note": "Instructor-curated structured dataset for CSCI433/933 Assignment 2. Designed for RAG, retrieval, QA, and beginner-friendly explanation tasks.",
+    "dataset_note": "Designed for RAG, retrieval, QA, and beginner-friendly explanation tasks.",
     "license_note": "Base text obtained from Project Gutenberg. Users should comply with Project Gutenberg terms and local copyright requirements."
   },
   "scenes": [

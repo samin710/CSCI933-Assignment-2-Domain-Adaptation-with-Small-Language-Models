@@ -1,6 +1,5 @@
 """
 Shakespeare RAG Web Application.
-CSCI433/933 Assignment 2
 
 A Flask web server that serves the chatbot UI and handles all RAG logic.
 
@@ -153,7 +152,6 @@ def initialise():
 
     print("\n" + "=" * 60)
     print("  Shakespeare RAG Web Server")
-    print("  CSCI433/933 Assignment 2")
     print("=" * 60)
 
     print("\nLoading dataset …")

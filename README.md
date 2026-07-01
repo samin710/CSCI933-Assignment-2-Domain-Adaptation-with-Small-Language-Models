@@ -1,6 +1,4 @@
-# Assignment 2 — Shakespeare-Aware SLM/RAG System
-
-## CSCI433/933 — Machine Learning Algorithms and Applications
+# Shakespeare-Aware SLM/RAG System
 
 ---
 
@@ -64,7 +62,7 @@ python3 src/evaluate.py
 ## Project Structure
 
 ```
-assignment2_project/
+project/
 ├── data/
 │   ├── processed/   — hamlet.json, macbeth.json, romeo_and_juliet.json
 │   └── raw/         — scene_chunks.jsonl, utterances.jsonl files

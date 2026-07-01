@@ -1,6 +1,5 @@
 """
 Build and test a simple retrieval index.
-CSCI433/933 Assignment 2 — built on the provided starter build_index.py.
 
 Run this once before using the chatbot or evaluation:
     python src/build_index.py
